@@ -30,6 +30,7 @@
 #include <iterator>
 #include <memory>
 #include <string>
+#include <regex>
 #include <vector>
 
 #include <aidl/android/hardware/boot/IBootControl.h>
@@ -930,8 +931,39 @@ Device::BuiltinAction start_recovery(Device* device, const std::vector<std::stri
     ui->SetStage(st_cur, st_max);
   }
 
+  // Extract the YYYYMMDD / YYYYMMDD_HHMMSS timestamp from the full version string.
+  // Assume the first instance of "-[0-9]{8}-", or "-[0-9]{8}_[0-9]{6}-" in case
+  // LINEAGE_VERSION_APPEND_TIME_OF_DAY is set to true has the desired date.
+  std::string ver = android::base::GetProperty("ro.gazaos.version", "");
+  if (ver.empty()) {
+    ver = android::base::GetProperty("ro.crdroid.version", "");
+  }
+  if (ver.empty()) {
+    ver = android::base::GetProperty("ro.lineage.version", "");
+  }
+  if (ver.empty()) {
+    ver = android::base::GetProperty("ro.lunaris.version", "");
+  }
+  std::smatch ver_date_match;
+  std::regex_search(ver, ver_date_match, std::regex("-(\\d{8}(_\\d{6})?)-"));
+  std::string ver_date = ver_date_match.str(1);  // Empty if no match.
+
+  std::string build_ver = android::base::GetProperty("ro.gazaos.display.version", "");
+  if (build_ver.empty()) {
+    build_ver = android::base::GetProperty("ro.gazaos.build.version", "");
+  }
+  if (build_ver.empty()) {
+    build_ver = android::base::GetProperty("ro.crdroid.build.version", "");
+  }
+  if (build_ver.empty()) {
+    build_ver = android::base::GetProperty("ro.lunaris.display.version", "");
+  }
+  if (build_ver.empty()) {
+    build_ver = android::base::GetProperty("ro.lineage.build.version", "16.2");
+  }
+
   std::vector<std::string> title_lines = {
-    "Version " + android::base::GetProperty("ro.lunaris.display.version", "(unknown)"),
+    "GazaOS Recovery " + build_ver + (ver_date.empty() ? "" : " (" + ver_date + ")"),
   };
   title_lines.push_back("Product name - " + android::base::GetProperty("ro.product.device", ""));
   if (android::base::GetBoolProperty("ro.build.ab_update", false)) {
